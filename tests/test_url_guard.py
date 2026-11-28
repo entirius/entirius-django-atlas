@@ -2,13 +2,14 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Tests for security.url_guard.safe_get — redirect re-validation + streamed body cap."""
+"""Tests for security.url_guard — the internal-address check, redirect re-validation + streamed body cap."""
 
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from django_atlas.security import safe_get
+from django_atlas.security import assert_safe_url, safe_get
+from django_atlas.security.url_guard import _internal
 
 
 def _mock_response(*, status_code: int = 200, content: bytes = b"", location: str | None = None) -> MagicMock:
@@ -56,3 +57,34 @@ def test_safe_get_aborts_stream_over_cap():
     with patch("django_atlas.security.url_guard.requests.get", return_value=resp):
         with pytest.raises(ValueError, match="exceeds cap"):
             safe_get("https://example.com/big", timeout=5, cap=100)
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "100.100.100.200",  # shared address space 100.64.0.0/10
+        "169.254.169.254",  # link-local
+        "10.0.0.1",
+        "127.0.0.1",
+        "[::1]",
+        "[::ffff:10.0.0.1]",  # IPv4-mapped private
+    ],
+)
+def test_assert_safe_url_refuses_every_non_public_address(monkeypatch, host):
+    monkeypatch.setattr("django_atlas.security.url_guard.settings.ATLAS_BLOCK_PRIVATE_HOSTS", True, raising=False)
+    with pytest.raises(ValueError, match="Internal host blocked"):
+        assert_safe_url(f"http://{host}/feed.xml")
+
+
+def test_assert_safe_url_passes_a_public_address(monkeypatch):
+    monkeypatch.setattr("django_atlas.security.url_guard.settings.ATLAS_BLOCK_PRIVATE_HOSTS", True, raising=False)
+    assert_safe_url("https://93.184.216.34/feed.xml")
+
+
+def test_an_address_that_does_not_parse_is_internal():
+    assert _internal("not-an-address")
+
+
+def test_switched_off_check_lets_a_non_public_address_through(monkeypatch):
+    monkeypatch.setattr("django_atlas.security.url_guard.settings.ATLAS_BLOCK_PRIVATE_HOSTS", False, raising=False)
+    assert_safe_url("http://100.100.100.200/feed.xml")

@@ -5,7 +5,7 @@
 """SSRF guard for external URL fetches (feeds + image downloads).
 
 Blocks non-http(s) schemes, missing/un-resolvable hosts, and (when enabled)
-internal IP ranges (RFC1918, loopback, link-local, reserved, multicast).
+every address that is not globally reachable, plus multicast.
 
 Set ``ATLAS_BLOCK_PRIVATE_HOSTS = False`` in Django settings to disable
 the IP check (useful in tests; default True).
@@ -30,28 +30,24 @@ def _is_internal_ip(host: str) -> bool:
         addr_info = socket.getaddrinfo(host, None)
     except socket.gaierror as exc:
         raise ValueError(f"Cannot resolve host: {host}") from exc
-    for _family, *_rest, sockaddr in addr_info:
-        ip_str = sockaddr[0]
-        try:
-            ip = ipaddress.ip_address(ip_str)
-        except ValueError:
-            continue
-        if (
-            ip.is_private
-            or ip.is_loopback
-            or ip.is_link_local
-            or ip.is_reserved
-            or ip.is_multicast
-            or ip.is_unspecified
-        ):
-            return True
-    return False
+    return any(_internal(sockaddr[0]) for *_rest, sockaddr in addr_info)
+
+
+def _internal(ip_str: str) -> bool:
+    """Every address that is not globally reachable is internal; an IPv4-mapped IPv6 address counts as its IPv4."""
+    try:
+        ip = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return True
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return not ip.is_global or ip.is_multicast
 
 
 def assert_safe_url(url: str) -> None:
     """Raise ``ValueError`` if URL is unsafe for outbound fetch.
 
-    Blocks: non-http(s), missing host, private/loopback/link-local IPs.
+    Blocks: non-http(s), missing host, non-public IPs.
     """
     parsed = urlparse(url)
     if parsed.scheme not in _ALLOWED_SCHEMES:
