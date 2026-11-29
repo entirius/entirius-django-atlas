@@ -15,8 +15,14 @@ class SourceSettingsUpdateRequest(BaseModel):
         None, description="Global killswitch for the scheduled-feed dispatcher beat", examples=[True]
     )
     integration_event_retention_days: int | None = Field(
-        None, description="Retention window for IntegrationEvent (days)", examples=[90], ge=0
+        None,
+        description="Retention window for IntegrationEvent (days); 0 keeps everything (pruning off)",
+        examples=[90],
+        ge=0,
     )
     change_log_retention_days: int | None = Field(
-        None, description="Retention window for SourceProductChangeLog (days)", examples=[90], ge=0
+        None,
+        description="Retention window for SourceProductChangeLog (days); 0 keeps everything (pruning off)",
+        examples=[90],
+        ge=0,
     )

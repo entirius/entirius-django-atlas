@@ -66,7 +66,7 @@ app.conf.beat_schedule = {
 
 ```bash
 python manage.py prune_source_change_logs              # uses settings retention
-python manage.py prune_source_change_logs --days 0     # keep everything (0 = pruning off)
+python manage.py prune_source_change_logs --days 0     # keep everything (0 = pruning off, nothing deleted)
 python manage.py prune_source_change_logs --days 30    # one-off shorter window
 ```
 

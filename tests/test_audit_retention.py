@@ -5,9 +5,10 @@
 """Retention coverage for prune_source_change_logs_task + management command."""
 
 from datetime import timedelta
+from io import StringIO
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.utils import timezone
 
 from django_atlas.enums import ChangeLogSource
@@ -46,3 +47,15 @@ def test_prune_command_with_days_override_zero_keeps_everything():
     )
     call_command("prune_source_change_logs", "--days", "0")
     assert SourceProductChangeLog.objects.count() == 1
+
+
+def test_prune_command_zero_days_says_pruning_is_off():
+    out = StringIO()
+    call_command("prune_source_change_logs", "--days", "0", stdout=out)
+    assert "Pruning is off" in out.getvalue()
+    assert "Deleted" not in out.getvalue()
+
+
+def test_prune_command_negative_days_is_command_error():
+    with pytest.raises(CommandError):
+        call_command("prune_source_change_logs", "--days", "-1")

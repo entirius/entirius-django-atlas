@@ -16,6 +16,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options) -> None:
         settings = SourceSettings.load()
         days = settings.integration_event_retention_days
+        if days <= 0:
+            self.stdout.write("Pruning is off for a retention of 0 days: nothing deleted.")
+            return
         try:
             deleted = event_service.prune_older_than(days)
         except Exception as exc:  # noqa: BLE001
