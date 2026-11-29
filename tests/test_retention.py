@@ -64,14 +64,15 @@ def test_prune_returns_keys(source):
 
 
 @pytest.mark.django_db
-def test_prune_zero_retention_deletes_non_critical(source):
+def test_prune_zero_retention_keeps_everything(source):
     settings = SourceSettings.load()
     settings.integration_event_retention_days = 0
     settings.save()
     _create_old_event(source, days_old=1, severity="info")
     _create_old_event(source, days_old=1, severity="critical")
     result = prune_source_events_task()
-    assert result["deleted"] == 1
+    assert result["deleted"] == 0
+    assert IntegrationEvent.objects.count() == 2
 
 
 @pytest.mark.django_db

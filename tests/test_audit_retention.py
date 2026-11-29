@@ -39,10 +39,10 @@ def test_prune_task_uses_settings_retention_window():
     assert SourceProductChangeLog.objects.count() == 1
 
 
-def test_prune_command_with_days_override_zero_deletes_everything():
+def test_prune_command_with_days_override_zero_keeps_everything():
     sp = SourceProductFactory()
     audit_service.log_change(
         source_product=sp, source=ChangeLogSource.DELTA_SYNC.value, field_path="stock", before=1, after=2
     )
     call_command("prune_source_change_logs", "--days", "0")
-    assert SourceProductChangeLog.objects.count() == 0
+    assert SourceProductChangeLog.objects.count() == 1

@@ -103,9 +103,10 @@ def finalize_import_log(
 
 
 def prune_older_than(days: int) -> int:
-    """Delete ImportLog rows older than `days` (by `started_at`). Returns deleted row count."""
-    if days < 0:
-        raise ValueError("days must be >= 0.")
+    """Delete ImportLog rows older than `days` (by `started_at`). A `days` of 0 or less means "keep everything": nothing is deleted.
+    Returns deleted row count."""
+    if days <= 0:
+        return 0
     cutoff = timezone.now() - timedelta(days=days)
     deleted, _ = ImportLog.objects.filter(started_at__lt=cutoff).delete()
     return deleted
