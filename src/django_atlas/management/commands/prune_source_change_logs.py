@@ -29,6 +29,11 @@ class Command(BaseCommand):
             days = settings.change_log_retention_days
         else:
             days = days_override
+        if days < 0:
+            raise CommandError("--days must be >= 0.")
+        if days == 0:
+            self.stdout.write("Pruning is off for a retention of 0 days: nothing deleted.")
+            return
         try:
             deleted = audit_service.prune_older_than(days)
         except Exception as exc:  # noqa: BLE001

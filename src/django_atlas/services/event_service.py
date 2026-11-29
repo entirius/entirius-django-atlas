@@ -120,8 +120,9 @@ def acknowledge(event_id: int, user: AbstractBaseUser | None) -> IntegrationEven
 
 
 def prune_older_than(days: int) -> int:
-    if days < 0:
-        raise ValueError("days must be >= 0.")
+    """Delete non-critical events older than `days`; 0 or less means "keep everything" (nothing is deleted)."""
+    if days <= 0:
+        return 0
     cutoff = timezone.now() - timedelta(days=days)
     qs = IntegrationEvent.objects.filter(created_at__lt=cutoff).exclude(severity=EventSeverity.CRITICAL.value)
     deleted, _ = qs.delete()

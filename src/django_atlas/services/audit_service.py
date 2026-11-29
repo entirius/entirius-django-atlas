@@ -128,13 +128,14 @@ def log_changes_bulk(drafts: list[dict[str, Any]]) -> int:
 
 
 def prune_older_than(days: int) -> int:
-    """Delete audit log entries older than `days`. Returns deleted row count.
+    """Delete audit log entries older than `days`. A `days` of 0 or less means "keep everything": nothing is deleted.
+    Returns deleted row count.
 
     No severity-based exclusion (unlike `event_service.prune_older_than`) —
     audit log entries are uniform: an old before/after is an old before/after.
     """
-    if days < 0:
-        raise ValueError("days must be >= 0.")
+    if days <= 0:
+        return 0
     cutoff = timezone.now() - timedelta(days=days)
     deleted, _ = SourceProductChangeLog.objects.filter(created_at__lt=cutoff).delete()
     return deleted
