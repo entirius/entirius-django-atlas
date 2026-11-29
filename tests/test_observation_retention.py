@@ -87,9 +87,39 @@ def test_prune_observations_task_missing_kind_key_falls_back_to_180():
     assert Observation.objects.filter(pk=fresh.pk).exists()
 
 
-def test_observation_service_prune_older_than_rejects_negative_days():
-    with pytest.raises(ValueError, match="days must be >= 0"):
-        observation_service.prune_older_than(SourceKind.MONITORING.value, -1)
+@pytest.mark.parametrize("days", [0, -1])
+def test_observation_service_prune_older_than_non_positive_keeps_everything(days):
+    source = SourceFactory(kind=SourceKind.MONITORING.value)
+    old = _make_observation(source, days_old=400)
+    recent = _make_observation(source, days_old=1)
+
+    assert observation_service.prune_older_than(SourceKind.MONITORING.value, days) == 0
+
+    assert Observation.objects.filter(pk__in=[old.pk, recent.pk]).count() == 2
+
+
+def test_observation_service_prune_older_than_positive_deletes_old_keeps_recent():
+    source = SourceFactory(kind=SourceKind.MONITORING.value)
+    old = _make_observation(source, days_old=40)
+    recent = _make_observation(source, days_old=5)
+
+    assert observation_service.prune_older_than(SourceKind.MONITORING.value, 30) == 1
+
+    assert not Observation.objects.filter(pk=old.pk).exists()
+    assert Observation.objects.filter(pk=recent.pk).exists()
+
+
+def test_prune_observations_task_zero_retention_keeps_that_kind():
+    source = SourceFactory(kind=SourceKind.MONITORING.value)
+    settings = SourceSettings.load()
+    settings.observation_retention_days = {"monitoring": 0}
+    settings.save()
+    old = _make_observation(source, days_old=400)
+
+    result = prune_observations_task()
+
+    assert Observation.objects.filter(pk=old.pk).exists()
+    assert result["deleted_by_kind"][SourceKind.MONITORING.value] == 0
 
 
 def _make_import_log(*, days_old: int) -> ImportLog:
@@ -123,6 +153,8 @@ def test_prune_import_logs_task_uses_settings_override():
     assert result == {"deleted": 1, "retention_days": 10}
 
 
-def test_log_service_prune_older_than_rejects_negative_days():
-    with pytest.raises(ValueError, match="days must be >= 0"):
-        log_service.prune_older_than(-1)
+@pytest.mark.parametrize("days", [0, -1])
+def test_log_service_prune_older_than_non_positive_keeps_everything(days):
+    old = _make_import_log(days_old=400)
+    assert log_service.prune_older_than(days) == 0
+    assert ImportLog.objects.filter(pk=old.pk).exists()

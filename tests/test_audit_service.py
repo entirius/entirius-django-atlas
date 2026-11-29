@@ -102,9 +102,15 @@ def test_prune_older_than_deletes_old_keeps_recent():
     assert SourceProductChangeLog.objects.filter(pk=recent.pk).exists()
 
 
-def test_prune_older_than_negative_raises():
-    with pytest.raises(ValueError, match="days must be >= 0"):
-        audit_service.prune_older_than(-1)
+@pytest.mark.parametrize("days", [0, -1])
+def test_prune_older_than_non_positive_keeps_everything(days):
+    sp = SourceProductFactory()
+    entry = audit_service.log_change(
+        source_product=sp, source=ChangeLogSource.FULL_SYNC.value, field_path="cost", before=1, after=2
+    )
+    SourceProductChangeLog.objects.filter(pk=entry.pk).update(created_at=timezone.now() - timedelta(days=400))
+    assert audit_service.prune_older_than(days) == 0
+    assert SourceProductChangeLog.objects.filter(pk=entry.pk).exists()
 
 
 @pytest.mark.parametrize(

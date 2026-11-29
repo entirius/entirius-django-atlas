@@ -84,15 +84,18 @@ def test_prune_older_than_preserves_critical():
     warn = event_service.record(event_type="image_failed", severity="warning", message="w")
     cutoff = timezone.now() + timedelta(seconds=10)
     IntegrationEvent.objects.filter(pk__in=[crit.pk, info.pk, warn.pk]).update(created_at=cutoff - timedelta(days=10))
-    deleted = event_service.prune_older_than(0)
+    deleted = event_service.prune_older_than(5)
     assert deleted == 2
     assert IntegrationEvent.objects.filter(pk=crit.pk).exists()
 
 
 @pytest.mark.django_db
-def test_prune_older_than_negative_raises():
-    with pytest.raises(ValueError):
-        event_service.prune_older_than(-1)
+@pytest.mark.parametrize("days", [0, -1])
+def test_prune_older_than_non_positive_keeps_everything(days):
+    event = event_service.record(event_type="push_succeeded", severity="info", message="i")
+    IntegrationEvent.objects.filter(pk=event.pk).update(created_at=timezone.now() - timedelta(days=400))
+    assert event_service.prune_older_than(days) == 0
+    assert IntegrationEvent.objects.filter(pk=event.pk).exists()
 
 
 @pytest.mark.django_db

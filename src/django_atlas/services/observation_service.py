@@ -150,9 +150,10 @@ def list_observations_queryset(
 
 
 def prune_older_than(kind: str, days: int) -> int:
-    """Delete Observation rows of `kind` older than `days` (by `ts`). Returns deleted row count."""
-    if days < 0:
-        raise ValueError("days must be >= 0.")
+    """Delete Observation rows of `kind` older than `days` (by `ts`). A `days` of 0 or less means "keep everything": nothing is deleted.
+    Returns deleted row count."""
+    if days <= 0:
+        return 0
     cutoff = timezone.now() - timedelta(days=days)
     deleted, _ = Observation.objects.filter(kind=kind, ts__lt=cutoff).delete()
     return deleted
